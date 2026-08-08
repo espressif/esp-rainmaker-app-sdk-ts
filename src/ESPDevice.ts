@@ -58,6 +58,20 @@ class ESPDevice {
   capabilities?: string[];
   advertisementData?: { [key: string]: any }[];
 
+  /**
+   * What a completed association produced, kept so `retryNetworkCredentials`
+   * can resume the flow instead of repeating it. Set once the association step
+   * succeeds; `undefined` until then.
+   */
+  private provisionResumeState?:
+    | {
+        flow: typeof ProvisionType.MQTT;
+        nodeID: string;
+        secretKey: string;
+        groupId?: string;
+      }
+    | { flow: typeof ProvisionType.CHAL_RESP; nodeId: string };
+
   constructor(deviceConfig: ESPDeviceInterface) {
     this.name = deviceConfig.name;
     this.transport = deviceConfig.transport;
@@ -429,157 +443,199 @@ class ESPDevice {
         // Fetch node ID
         const nodeID = this.processResponse(responseData, onProgress);
 
-        const provisionStatus = await this.ESPProvisionAdapter.provision(
-          this.name,
+        // Association is done and cannot be repeated; remember what the tail
+        // needs so `retryNetworkCredentials` can resume from the Wi-Fi step.
+        this.provisionResumeState = {
+          flow: ProvisionType.MQTT,
+          nodeID,
+          secretKey,
+          groupId,
+        };
+
+        await this.sendNetworkCredentialsAndCompleteMQTT(
           ssid,
-          passphrase
+          passphrase,
+          nodeID,
+          secretKey,
+          onProgress,
+          groupId
         );
-
-        if (provisionStatus === ESPProvisionStatus.success) {
-          onProgress({
-            status: ESPProvResponseStatus.succeed,
-            description: ESPProvProgressMessages.DEVICE_PROVISIONED,
-          });
-
-          // Start user node mapping
-          // Retry logic for user node mapping request
-          const maxRetries = 5;
-          let attempt = 0;
-          let nodeMappingRequestId;
-
-          while (attempt < maxRetries) {
-            try {
-              nodeMappingRequestId = await NodeMappingHelper.addNodeMapping(
-                nodeID,
-                secretKey,
-                groupId
-              );
-              if (nodeMappingRequestId) {
-                break;
-              }
-            } catch (error: any) {
-              if (error instanceof TypeError) {
-                // This is likely a network error (e.g., no internet, server unreachable), continue retrying
-                attempt++;
-                await new Promise((resolve) => setTimeout(resolve, 5000)); // Wait for 5 seconds before next retry
-              } else {
-                // This is an API error (e.g., 404, 500)
-                throw error;
-              }
-            }
-          }
-
-          if (!nodeMappingRequestId) {
-            throw new ESPProvError(
-              ProvErrorCodes.FAILED_USER_NODE_MAPPING_REQUEST_CREATION
-            );
-          }
-
-          // Check user node mapping request till the timeout
-          const checkNodeMappingStatus = async () => {
-            try {
-              // Check the status of the node mapping request
-              const nodeMappingStatus =
-                await NodeMappingHelper.getNodeMappingStatus(
-                  nodeMappingRequestId
-                );
-
-              // If the status is timed out, clear the interval and throw an error
-              if (nodeMappingStatus === StatusMessage.TIMEDOUT) {
-                clearInterval(intervalId);
-                throw new ESPProvError(
-                  ProvErrorCodes.FAILED_USER_NODE_MAPPING_CLOUD_TIMEOUT
-                );
-              }
-
-              // If the status is confirmed, proceed with further steps
-              if (nodeMappingStatus === StatusMessage.CONFIRMED) {
-                clearInterval(intervalId);
-                onProgress({
-                  status: ESPProvResponseStatus.succeed,
-                  description:
-                    ESPProvProgressMessages.USER_NODE_MAPPING_SUCCEED,
-                });
-
-                // Fetch the user's time zone
-                const userTimeZone =
-                  await NodeTimeZoneSetupService.getUserTimeZone();
-                if (!userTimeZone) return;
-
-                // Fetch the node configuration
-                const nodeConfig =
-                  await NodeTimeZoneSetupService.getNodeConfig(nodeID);
-
-                // Extract time service parameters from the node configuration
-                const timeServiceParams =
-                  await NodeTimeZoneSetupService.extractTimeServiceFromNodeConfig(
-                    nodeConfig
-                  );
-                if (!timeServiceParams) return;
-
-                // Construct the payload for setting the node's time zone
-                const timeZonePayload =
-                  NodeTimeZoneSetupService.constructTimeZonePayload(
-                    nodeID,
-                    timeServiceParams,
-                    userTimeZone
-                  );
-
-                // Callback to report progress when initiating node time zone setup
-                const onInitiatingNodeTimeZoneSetup = () => {
-                  onProgress({
-                    status: ESPProvResponseStatus.onProgress,
-                    description:
-                      ESPProvProgressMessages.INITIATING_NODE_TIMEZONE_SETUP,
-                  });
-                };
-
-                // Wait for the node to be connected before proceeding
-                const isConnected =
-                  await NodeTimeZoneSetupService.waitForNodeConnectivity(
-                    nodeID,
-                    onInitiatingNodeTimeZoneSetup
-                  );
-
-                if (!isConnected) return;
-
-                // Callback to report progress when setting the node's time zone
-                const onSettingNodeTimeZone = () => {
-                  onProgress({
-                    status: ESPProvResponseStatus.onProgress,
-                    description: ESPProvProgressMessages.SETTING_NODE_TIMEZONE,
-                  });
-                };
-
-                // Send the time zone payload to the node and set the time zone
-                const response = await NodeTimeZoneSetupService.setNodeTimeZone(
-                  timeZonePayload,
-                  onSettingNodeTimeZone
-                );
-
-                // If the time zone setup is successful, report success
-                if (response.status === StatusMessage.SUCCESS) {
-                  onProgress({
-                    status: ESPProvResponseStatus.succeed,
-                    description:
-                      ESPProvProgressMessages.NODE_TIMEZONE_SETUP_SUCCEED,
-                  });
-                }
-              }
-            } catch (error) {
-              // Clear the interval and rethrow the error in case of failure
-              clearInterval(intervalId);
-              throw error;
-            }
-          };
-
-          const intervalId = setInterval(checkNodeMappingStatus, 5000);
-        } else {
-          throw new ESPProvError(ProvErrorCodes.FAILED_PROV);
-        }
       }
     } catch (error) {
       throw error;
+    }
+  }
+
+  /**
+   * Sends Wi-Fi credentials and, on success, runs everything the MQTT flow does
+   * after them: user-node mapping and time zone setup.
+   *
+   * Split out of {@link runMQTTProvisionFlow} so the first attempt and
+   * {@link retryNetworkCredentials} share one implementation — the tail must
+   * run on a retry too, and duplicating it is how it silently stops running.
+   * @param ssid - Wi-Fi SSID.
+   * @param passphrase - Wi-Fi password.
+   * @param nodeID - Node id from the association step.
+   * @param secretKey - Secret from the association step; node mapping needs it.
+   * @param onProgress - Progress callback.
+   * @param groupId - Optional group the node is mapped into.
+   */
+  private async sendNetworkCredentialsAndCompleteMQTT(
+    ssid: string,
+    passphrase: string,
+    nodeID: string,
+    secretKey: string,
+    onProgress: (message: ESPProvResponse) => void,
+    groupId?: string
+  ): Promise<void> {
+    const provisionStatus = await this.ESPProvisionAdapter.provision(
+      this.name,
+      ssid,
+      passphrase
+    );
+
+    if (provisionStatus === ESPProvisionStatus.success) {
+      onProgress({
+        status: ESPProvResponseStatus.succeed,
+        description: ESPProvProgressMessages.DEVICE_PROVISIONED,
+      });
+
+      // Start user node mapping
+      // Retry logic for user node mapping request
+      const maxRetries = 5;
+      let attempt = 0;
+      let nodeMappingRequestId;
+
+      while (attempt < maxRetries) {
+        try {
+          nodeMappingRequestId = await NodeMappingHelper.addNodeMapping(
+            nodeID,
+            secretKey,
+            groupId
+          );
+          if (nodeMappingRequestId) {
+            break;
+          }
+        } catch (error: any) {
+          if (error instanceof TypeError) {
+            // This is likely a network error (e.g., no internet, server unreachable), continue retrying
+            attempt++;
+            await new Promise((resolve) => setTimeout(resolve, 5000)); // Wait for 5 seconds before next retry
+          } else {
+            // This is an API error (e.g., 404, 500)
+            throw error;
+          }
+        }
+      }
+
+
+      if (!nodeMappingRequestId) {
+        throw new ESPProvError(
+          ProvErrorCodes.FAILED_USER_NODE_MAPPING_REQUEST_CREATION
+        );
+      }
+
+      // Check user node mapping request till the timeout
+      const checkNodeMappingStatus = async () => {
+        try {
+          // Check the status of the node mapping request
+          const nodeMappingStatus =
+            await NodeMappingHelper.getNodeMappingStatus(
+              nodeMappingRequestId
+            );
+
+          // If the status is timed out, clear the interval and throw an error
+          if (nodeMappingStatus === StatusMessage.TIMEDOUT) {
+            clearInterval(intervalId);
+            throw new ESPProvError(
+              ProvErrorCodes.FAILED_USER_NODE_MAPPING_CLOUD_TIMEOUT
+            );
+          }
+
+          // If the status is confirmed, proceed with further steps
+          if (nodeMappingStatus === StatusMessage.CONFIRMED) {
+            clearInterval(intervalId);
+            onProgress({
+              status: ESPProvResponseStatus.succeed,
+              description:
+                ESPProvProgressMessages.USER_NODE_MAPPING_SUCCEED,
+            });
+
+            // Fetch the user's time zone
+            const userTimeZone =
+              await NodeTimeZoneSetupService.getUserTimeZone();
+            if (!userTimeZone) return;
+
+            // Fetch the node configuration
+            const nodeConfig =
+              await NodeTimeZoneSetupService.getNodeConfig(nodeID);
+
+            // Extract time service parameters from the node configuration
+            const timeServiceParams =
+              await NodeTimeZoneSetupService.extractTimeServiceFromNodeConfig(
+                nodeConfig
+              );
+            if (!timeServiceParams) return;
+
+            // Construct the payload for setting the node's time zone
+            const timeZonePayload =
+              NodeTimeZoneSetupService.constructTimeZonePayload(
+                nodeID,
+                timeServiceParams,
+                userTimeZone
+              );
+
+            // Callback to report progress when initiating node time zone setup
+            const onInitiatingNodeTimeZoneSetup = () => {
+              onProgress({
+                status: ESPProvResponseStatus.onProgress,
+                description:
+                  ESPProvProgressMessages.INITIATING_NODE_TIMEZONE_SETUP,
+              });
+            };
+
+            // Wait for the node to be connected before proceeding
+            const isConnected =
+              await NodeTimeZoneSetupService.waitForNodeConnectivity(
+                nodeID,
+                onInitiatingNodeTimeZoneSetup
+              );
+
+            if (!isConnected) return;
+
+            // Callback to report progress when setting the node's time zone
+            const onSettingNodeTimeZone = () => {
+              onProgress({
+                status: ESPProvResponseStatus.onProgress,
+                description: ESPProvProgressMessages.SETTING_NODE_TIMEZONE,
+              });
+            };
+
+            // Send the time zone payload to the node and set the time zone
+            const response = await NodeTimeZoneSetupService.setNodeTimeZone(
+              timeZonePayload,
+              onSettingNodeTimeZone
+            );
+
+            // If the time zone setup is successful, report success
+            if (response.status === StatusMessage.SUCCESS) {
+              onProgress({
+                status: ESPProvResponseStatus.succeed,
+                description:
+                  ESPProvProgressMessages.NODE_TIMEZONE_SETUP_SUCCEED,
+              });
+            }
+          }
+        } catch (error) {
+          // Clear the interval and rethrow the error in case of failure
+          clearInterval(intervalId);
+          throw error;
+        }
+      };
+
+      const intervalId = setInterval(checkNodeMappingStatus, 5000);
+    } else {
+      throw new ESPProvError(ProvErrorCodes.FAILED_PROV);
     }
   }
 
@@ -615,6 +671,10 @@ class ESPDevice {
       groupId,
       onProgress
     );
+
+    // Association is verified and cannot be repeated; remember the node id so
+    // `retryNetworkCredentials` can resume from the Wi-Fi step.
+    this.provisionResumeState = { flow: ProvisionType.CHAL_RESP, nodeId };
 
     await this.provisionNetworkCredentials(ssid, passphrase, onProgress);
 
@@ -878,6 +938,73 @@ class ESPDevice {
    * @param ssid - The SSID of the Wi-Fi network.
    * @param passphrase - The passphrase of the Wi-Fi network.
    */
+  /**
+   * Asks the device to clear its Wi-Fi state over the open provisioning session.
+   *
+   * Sent on the network-control endpoint, so it needs an established session and
+   * leaves the user-node association intact — only Wi-Fi credentials are cleared.
+   * That is what makes {@link retryNetworkCredentials} possible after a wrong
+   * password, instead of making the user factory reset the board.
+   * @returns `true` when the device acknowledged the reset.
+   */
+  async resetWifiStatus(): Promise<boolean> {
+    if (!this.ESPProvisionAdapter.resetWifiStatus) {
+      return false;
+    }
+
+    return this.ESPProvisionAdapter.resetWifiStatus(this.name);
+  }
+
+  /**
+   * Re-sends Wi-Fi credentials after {@link resetWifiStatus} and runs whatever
+   * the original flow still owes, reusing the association from the first attempt.
+   *
+   * Sending credentials alone is not enough: on the MQTT flow node mapping and
+   * time zone setup follow them, and skipping those leaves a device on Wi-Fi that
+   * never appears in the user's account.
+   * @param ssid - Wi-Fi SSID, unchanged from the first attempt.
+   * @param passphrase - The corrected Wi-Fi password.
+   * @param onProgress - Progress callback; emits the same messages as `provision`.
+   * @throws {ESPProvError} When no association has completed on this device yet.
+   */
+  async retryNetworkCredentials(
+    ssid: string,
+    passphrase: string,
+    onProgress: (message: ESPProvResponse) => void
+  ): Promise<void> {
+    const resumeState = this.provisionResumeState;
+    if (!resumeState) {
+      throw new ESPProvError(ProvErrorCodes.FAILED_PROV);
+    }
+
+
+    if (resumeState.flow === ProvisionType.MQTT) {
+      await this.sendNetworkCredentialsAndCompleteMQTT(
+        ssid,
+        passphrase,
+        resumeState.nodeID,
+        resumeState.secretKey,
+        onProgress,
+        resumeState.groupId
+      );
+      // The association step that reports the node id is not replayed, so the
+      // caller is told it here instead.
+      onProgress({
+        status: ESPProvResponseStatus.succeed,
+        description: resumeState.nodeID,
+        data: { nodeId: resumeState.nodeID },
+      });
+      return;
+    }
+
+    await this.provisionNetworkCredentials(ssid, passphrase, onProgress);
+    onProgress({
+      status: ESPProvResponseStatus.succeed,
+      description: resumeState.nodeId ?? ESPProvProgressMessages.DEVICE_PROVISIONED,
+      data: resumeState.nodeId ? { nodeId: resumeState.nodeId } : undefined,
+    });
+  }
+
   async setNetworkCredentials(
     ssid: string,
     passphrase: string
