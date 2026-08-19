@@ -28,6 +28,7 @@ import { ESPLocalControlAdapterInterface } from "./services/ESPTransport/ESPLoca
 import {
   ESPNotificationAdapterInterface,
   ESPOauthAdapterInterface,
+  ESPNativeLoginAdapterInterface,
   ESPAppUtilityAdapterInterface,
 } from "./types/adapter";
 import { ESPRMStorageAdapterInterface } from "./types/storage";
@@ -79,6 +80,12 @@ export class ESPRMBase {
   static ESPOauthAdapter: ESPOauthAdapterInterface;
 
   /**
+   * Optional on-device sign-in adapter. Present only when the app supplies
+   * one; `loginWithOauth` uses the browser flow when it is absent.
+   */
+  static ESPNativeLoginAdapter?: ESPNativeLoginAdapterInterface;
+
+  /**
    * App utility adapter for the SDK.
    */
   static ESPAppUtilityAdapter: ESPAppUtilityAdapterInterface;
@@ -128,6 +135,9 @@ export class ESPRMBase {
     }
     if (config.oauthAdapter) {
       ESPRMBase.ESPOauthAdapter = config.oauthAdapter;
+    }
+    if (config.nativeLoginAdapter) {
+      ESPRMBase.ESPNativeLoginAdapter = config.nativeLoginAdapter;
     }
     if (config.appUtilityAdapter) {
       ESPRMBase.ESPAppUtilityAdapter = config.appUtilityAdapter;
