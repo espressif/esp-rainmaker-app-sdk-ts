@@ -11,6 +11,7 @@ import {
   ESPNotificationAdapterInterface,
   ESPOauthAdapterInterface,
   ESPAppUtilityAdapterInterface,
+  ESPNativeLoginAdapterInterface,
 } from "./adapter";
 import { ESPRMNodeInterface } from "./node";
 import { ESPProvisionAdapterInterface } from "./provision";
@@ -33,6 +34,12 @@ interface ESPRMBaseConfig {
   localControlAdapter?: ESPLocalControlAdapterInterface;
   notificationAdapter?: ESPNotificationAdapterInterface;
   oauthAdapter?: ESPOauthAdapterInterface;
+  /**
+   * Optional on-device sign-in adapter. When supplied, `loginWithOauth`
+   * prefers the platform's own account UI for providers it supports and
+   * falls back to `oauthAdapter`'s browser flow otherwise.
+   */
+  nativeLoginAdapter?: ESPNativeLoginAdapterInterface;
   appUtilityAdapter?: ESPAppUtilityAdapterInterface;
 }
 
@@ -106,6 +113,14 @@ interface LoginWithOauthCodeOptions {
    * unless provided.
    */
   identityProvider?: ESPIdProvider | string;
+}
+
+/**
+ * Request payload for native federated sign-in, exchanging a provider issued ID
+ * token for RainMaker session tokens via `ESPRMAuth.loginWithFederatedToken`.
+ */
+interface LoginWithFederatedTokenRequest {
+  id_token: string;
 }
 
 /**
@@ -406,6 +421,24 @@ enum ESPIdProvider {
 }
 
 /**
+ * Represents the identity provider for native federated sign-in via
+ * `ESPRMAuth.loginWithFederatedToken`.
+ *
+ * These values are sent as the `provider` path segment of the federated
+ * sign-in endpoint and are distinct from the {@link ESPIdProvider} names used
+ * by the browser based OAuth flow.
+ *
+ * @remarks
+ * `GOOGLE` and `APPLE` are accepted by the backend. Providers reserved for
+ * future use, such as `facebook` and `wechat`, are rejected with error code
+ * `101113`.
+ */
+enum ESPFederatedProvider {
+  GOOGLE = "google",
+  APPLE = "apple",
+}
+
+/**
  * Represents the supported user roles for assuming a role.
  */
 enum ESPUserRole {
@@ -607,6 +640,7 @@ export {
   SetNewPasswordRequest,
   UserTokensData,
   LoginWithOauthCodeOptions,
+  LoginWithFederatedTokenRequest,
   ESPCmdRespNodeSendRequest,
   ESPCmdRespSendRequest,
   ESPCmdRespCancelRequest,
@@ -645,6 +679,7 @@ export {
   UserCustomDataRequest,
   UserCustomDataResponse,
   ESPIdProvider,
+  ESPFederatedProvider,
   ESPUserRole,
   AssumeRoleRequest,
   ESPFileUploadRequestParams,
