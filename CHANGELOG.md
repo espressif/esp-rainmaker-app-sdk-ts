@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.  
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and follows the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
+## [v3.5.0]
+
+### Added
+
+- **Federated Token Login**
+
+  - Added `ESPRMAuth.loginWithFederatedToken()` to exchange an identity provider ID token (Google, Apple) for RainMaker session tokens.
+  - Introduced `ESPNativeLoginAdapterInterface` to allow callers to integrate platform-native sign-in SDKs.
+
+### Changed
+
+- **OAuth Login**
+
+  - Updated `loginWithOauth` to use the native login adapter when available.
+  - Retained the browser-based OAuth flow as a fallback when a native login adapter is not configured.
+
 ## [v3.4.0]
 
 ### Added
