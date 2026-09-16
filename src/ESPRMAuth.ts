@@ -13,6 +13,7 @@
  * - **Password Management**: Support for password recovery, setting new passwords, and login with credentials.
  * - **OTP-Based Login**: Methods to request and validate OTPs for secure access.
  * - **OAuth Authentication**: Support for initiating and completing login using OAuth codes.
+ * - **Federated Sign-In**: Support for exchanging a provider issued ID token, obtained natively, for RainMaker session tokens.
  * - **Session Management**: Provides functionality to fetch details of the currently logged-in user.
  *
  * This class simplifies the integration of authentication mechanisms in applications

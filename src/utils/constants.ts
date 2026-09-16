@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { ESPFederatedProvider, ESPIdProvider } from "../types/input";
+
 /**
  * An object containing the HTTP methods commonly used in API requests.
  *
@@ -40,6 +42,8 @@ const APIEndpoints = {
   TOKEN: "token",
   /** The endpoint for authorization. */
   AUTHORIZE: "authorize",
+  /** The endpoint for native federated sign-in. The provider name is appended as a path segment. */
+  AUTH_FEDERATED: "auth/federated",
   /** The endpoint for user node groups. */
   USER_GROUP: "user/node_group",
   /** The endpoint for user nodes mapping. */
@@ -283,6 +287,10 @@ const APICallValidationErrorCodes = {
   MISSING_CLIENT_ID: "MISSING_CLIENT_ID",
   /** Error code indicating the oauth code is missing. */
   MISSING_OAUTH_CODE: "MISSING_OAUTH_CODE",
+  /** Error code indicating the federated identity provider is missing. */
+  MISSING_FEDERATED_PROVIDER: "MISSING_FEDERATED_PROVIDER",
+  /** Error code indicating the provider issued ID token is missing. */
+  MISSING_PROVIDER_ID_TOKEN: "MISSING_PROVIDER_ID_TOKEN",
   /** Error code indicating invalid parameter value. */
   INVALID_PARAMETER_VALUE: "INVALID_PARAMETER_VALUE",
   /** Error code indicating the custom parameter name is missing. */
@@ -862,6 +870,21 @@ const APIRequestFields = {
 } as const;
 
 /**
+ * Maps the {@link ESPIdProvider} names used by `loginWithOauth` onto the
+ * {@link ESPFederatedProvider} path segments used by native federated sign-in.
+ *
+ * A provider absent from this map has no native path, so `loginWithOauth`
+ * always uses the browser flow for it — which is why WeChat and GitHub are not
+ * listed.
+ */
+const FEDERATED_PROVIDER_BY_ID_PROVIDER: Readonly<
+  Partial<Record<ESPIdProvider | string, ESPFederatedProvider>>
+> = Object.freeze({
+  [ESPIdProvider.GOOGLE]: ESPFederatedProvider.GOOGLE,
+  [ESPIdProvider.SIGN_IN_WITH_APPLE]: ESPFederatedProvider.APPLE,
+});
+
+/**
  * Subscription channel IDs.
  * Base SDK defines NOTIFICATION channel.
  * Other SDKs (Matter, BLE, etc.) can add their channel IDs here.
@@ -913,6 +936,7 @@ export {
   CommandResponseConstants,
   APIResponseFields,
   APIRequestFields,
+  FEDERATED_PROVIDER_BY_ID_PROVIDER,
   FileConstants,
   ESPFileUploadProgressMessages,
   SubscriptionChannelIds,

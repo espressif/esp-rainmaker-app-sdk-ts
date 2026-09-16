@@ -14,4 +14,5 @@ import "./SetNewPassword";
 import "./SendSignUpCode";
 import "./LoginWithOauthCode";
 import "./LoginWithOauth";
+import "./LoginWithFederatedToken";
 import "./GetLoggedInUser";

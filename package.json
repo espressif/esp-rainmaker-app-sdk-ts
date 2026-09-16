@@ -1,6 +1,6 @@
 {
   "name": "@espressif/rainmaker-base-sdk",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "Espressif's Rainmaker Base SDK enables seamless integration of applications with the ESP Rainmaker ecosystem.",
   "license": "Apache-2.0",
   "author": "Espressif Systems (Shanghai) CO LTD",
@@ -143,7 +143,7 @@
   },
   "scripts": {
     "build": "rm -rf ./dist && rollup -c ./rollup.config.mjs && npm run build:types && npm run genExports",
-    "test": "jest --config ./jest.config.js",
+    "test": "jest --config ./jest.config.js --testPathIgnorePatterns=integration",
     "test:integration": "jest --config ./jest.config.js --testPathPattern=integration --runInBand",
     "format": "prettier --write .",
     "genDocs": "rm -rf ./docs && typedoc",

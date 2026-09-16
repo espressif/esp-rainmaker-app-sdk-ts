@@ -235,6 +235,12 @@ const apiCallValidationErrorMessages = {
   /** Error message indicating that the oauth code is missing. */
   MISSING_OAUTH_CODE:
     "ESPAPICallValidationError: OAuth code is required. Please provide a valid OAuth authorization code.",
+  /** Error message indicating that the federated identity provider is missing. */
+  MISSING_FEDERATED_PROVIDER:
+    "ESPAPICallValidationError: Federated identity provider is required. Please provide a valid provider, for example ESPFederatedProvider.GOOGLE.",
+  /** Error message indicating that the provider issued ID token is missing. */
+  MISSING_PROVIDER_ID_TOKEN:
+    "ESPAPICallValidationError: Provider ID token is required. Please provide the ID token obtained from the provider SDK.",
   /** Error message indicating that the parameter value is invalid. */
   INVALID_PARAMETER_VALUE:
     "ESPAPICallValidationError: Invalid parameter value. Please refer to the validStrings property of the parameter to get the valid string values.",
