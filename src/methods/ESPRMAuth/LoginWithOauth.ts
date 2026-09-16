@@ -13,6 +13,7 @@ import {
   APICallValidationErrorCodes,
   APIEndpoints,
   APIRequestFields,
+  FEDERATED_PROVIDER_BY_ID_PROVIDER,
 } from "../../utils/constants";
 import { ESPAPICallValidationError } from "../../utils/error/ESPAPICallValidationError";
 import { isNonEmptyString } from "../../utils/export";
@@ -23,10 +24,20 @@ import { isNonEmptyString } from "../../utils/export";
 declare module "../../ESPRMAuth" {
   interface ESPRMAuth {
     /**
-     * Logs in a user using OAuth by first requesting an OAuth code and then exchanging it for tokens.
-     * This method combines the functionality of requesting OAuth code and logging in with the code.
+     * Logs a user in with an identity provider, using the best flow available.
      *
-     * @param identityProvider - The identity provider for which to request an OAuth login code.
+     * When a `nativeLoginAdapter` is configured and offers an on-device flow
+     * for this provider, the provider's own account UI is shown and the ID
+     * token it returns is exchanged through
+     * {@link ESPRMAuth.loginWithFederatedToken}. Otherwise the browser based
+     * OAuth flow runs: an authorization code is requested through the
+     * `oauthAdapter` and exchanged via
+     * {@link ESPRMAuth.loginWithOauthCode}.
+     *
+     * Callers do not choose between the two — that decision, the exchange, and
+     * token persistence all belong to the SDK.
+     *
+     * @param identityProvider - The identity provider to log in with.
      * @returns A promise that resolves to an instance of `ESPRMUser` containing user tokens.
      */
     loginWithOauth(
@@ -49,7 +60,47 @@ declare module "../../ESPRMAuth" {
 ESPRMAuth.prototype.loginWithOauth = async function (
   identityProvider: ESPIdProvider | string
 ): Promise<ESPRMUser> {
-  // Validate OAuth adapter availability
+  // Validate required parameters common to both flows
+  if (!isNonEmptyString(identityProvider)) {
+    throw new ESPAPICallValidationError(
+      APICallValidationErrorCodes.MISSING_IDENTITY_PROVIDER
+    );
+  }
+
+  // Preferred path: the platform's own account UI, when one is configured and
+  // the provider has a federated equivalent. Deliberately ahead of the
+  // browser-flow config checks, so a deployment that only does native sign-in
+  // need not configure an authorize URL, redirect URL, or client id.
+  const nativeAdapter = ESPRMBase.ESPNativeLoginAdapter;
+  const federatedProvider =
+    FEDERATED_PROVIDER_BY_ID_PROVIDER[identityProvider];
+
+  if (nativeAdapter && federatedProvider) {
+    let isNativeAvailable = false;
+    try {
+      isNativeAvailable = await nativeAdapter.isAvailable(identityProvider);
+    } catch {
+      // A probe that cannot answer is treated as "no native flow"; the browser
+      // path below still works, so an adapter fault must not fail the login.
+      isNativeAvailable = false;
+    }
+
+    if (isNativeAvailable) {
+      // A rejection here propagates: the user dismissing the account sheet is
+      // a cancelled login, NOT a reason to reopen the same login in a browser.
+      // An adapter that decides mid-flow it cannot continue resolves null
+      // instead, which falls through to the browser flow below.
+      const providerIdToken = await nativeAdapter.getIdToken(identityProvider);
+      if (isNonEmptyString(providerIdToken)) {
+        return this.loginWithFederatedToken(
+          federatedProvider,
+          providerIdToken as string
+        );
+      }
+    }
+  }
+
+  // Fallback path: browser based OAuth.
   if (!ESPRMBase.ESPOauthAdapter) {
     throw new ESPAPICallValidationError(
       APICallValidationErrorCodes.MISSING_OAUTH_ADAPTER
@@ -58,12 +109,6 @@ ESPRMAuth.prototype.loginWithOauth = async function (
 
   const { authUrl, redirectUrl, clientId } = ESPRMBase.getConfig();
 
-  // Validate required parameters
-  if (!isNonEmptyString(identityProvider)) {
-    throw new ESPAPICallValidationError(
-      APICallValidationErrorCodes.MISSING_IDENTITY_PROVIDER
-    );
-  }
   if (!isNonEmptyString(authUrl)) {
     throw new ESPAPICallValidationError(
       APICallValidationErrorCodes.MISSING_AUTH_URL

@@ -96,6 +96,14 @@ interface LoginWithOauthCodeResponse {
 }
 
 /**
+ * Represents the response from a native federated sign-in.
+ */
+interface LoginWithFederatedTokenResponse extends LoginWithOauthCodeResponse {
+  /** Lifetime of the access token, in seconds. */
+  expires_in: number;
+}
+
+/**
  * Represents the backend response for new group creation.
  */
 interface CreateGroupAPIResponse {
@@ -390,6 +398,7 @@ export {
   ESPRMUserInfo,
   ExtendSessionResponse,
   LoginWithOauthCodeResponse,
+  LoginWithFederatedTokenResponse,
   CreateGroupAPIResponse,
   GetGroupsAPIResponse,
   GetGroupsResponse,

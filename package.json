@@ -143,7 +143,7 @@
   },
   "scripts": {
     "build": "rm -rf ./dist && rollup -c ./rollup.config.mjs && npm run build:types && npm run genExports",
-    "test": "jest --config ./jest.config.js",
+    "test": "jest --config ./jest.config.js --testPathIgnorePatterns=integration",
     "test:integration": "jest --config ./jest.config.js --testPathPattern=integration --runInBand",
     "format": "prettier --write .",
     "genDocs": "rm -rf ./docs && typedoc",
