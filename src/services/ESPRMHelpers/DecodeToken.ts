@@ -13,7 +13,12 @@
  */
 const decodeToken = (token: string) => {
   const arrayToken = token.split(".");
-  return JSON.parse(atob(arrayToken[1]));
+  // JWT segments are base64url (RFC 7515); convert to standard base64 and pad for atob
+  let base64 = arrayToken[1].replace(/-/g, "+").replace(/_/g, "/");
+  while (base64.length % 4) {
+    base64 += "=";
+  }
+  return JSON.parse(atob(base64));
 };
 
 export { decodeToken };
