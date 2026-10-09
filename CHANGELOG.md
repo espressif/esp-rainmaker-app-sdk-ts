@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.  
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and follows the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
+## [v3.5.1]
+
+### Fixed
+
+- **JWT Token Decoding**
+  
+  - Fixed JWT payload decoding in `decodeToken` to correctly handle Base64URL-encoded payloads.
+
 ## [v3.5.0]
 
 ### Added
