@@ -13,6 +13,16 @@ import { ESPRMNode } from "../ESPRMNode";
 enum ESPRMEventType {
   localDiscovery = "com.espressif.event.localDiscovery",
   nodeUpdates = "com.espressif.event.nodeUpdates",
+  /** Fired when the stored session tokens are cleared. Payload: {@link ESPSessionEndedData}. */
+  sessionEnded = "com.espressif.event.sessionEnded",
+}
+
+/** Why the session tokens were cleared. */
+type ESPSessionEndReason = "logout" | "unauthorized" | "refreshRejected";
+
+/** Payload of the {@link ESPRMEventType.sessionEnded} event. */
+interface ESPSessionEndedData {
+  reason: ESPSessionEndReason;
 }
 
 /**
@@ -145,6 +155,8 @@ interface ESPNodeSubscriptionConfig {
 
 export {
   ESPRMEventType,
+  ESPSessionEndReason,
+  ESPSessionEndedData,
   ESPNodeUpdateData,
   ESPSubscriptionChannelInterface,
   ESPNodeSubscriptionConfig,
