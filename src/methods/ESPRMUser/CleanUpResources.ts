@@ -42,7 +42,7 @@ ESPRMUser.prototype.cleanUpResources = async function (): Promise<void> {
     await this.deleteEndpoint(deviceToken);
   }
   ESPRMStorage.removeItem(StorageKeys.USER_DEVICETOKEN_MAP);
-  ESPRMUser.clearAllTokens();
+  ESPRMUser.clearAllTokens("logout");
   this.removeAllCallbacks();
 
   // Forget the account the platform picker signed in with, so the next login

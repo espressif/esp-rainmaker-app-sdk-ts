@@ -10,6 +10,7 @@ import { isTokenExpired } from "./services/ESPRMHelpers/CheckTokenExpiry";
 
 import { ExtendSessionResponse } from "./types/output";
 import { EventCallbacks, UserTokensData } from "./types/input";
+import { ESPRMEventType, ESPSessionEndReason } from "./types/subscription";
 import {
   APIEndpoints,
   HTTPMethods,
@@ -109,17 +110,32 @@ export class ESPRMUser {
 
       return responseData.accesstoken;
     } catch (error) {
-      ESPRMUser.clearAllTokens();
+      // Only a backend rejection means the refresh token is dead. A network
+      // failure or a server error keeps the tokens so the next call can retry.
+      if (ESPRMUser.isRefreshRejected(error)) {
+        ESPRMUser.clearAllTokens("refreshRejected");
+      }
       throw error;
     }
   }
 
+  /** `true` when the refresh call got a 4xx reply. */
+  private static isRefreshRejected(error: unknown): boolean {
+    const statusCode = (error as { statusCode?: unknown })?.statusCode;
+    return typeof statusCode === "number" && statusCode >= 400 && statusCode < 500;
+  }
+
   /**
-   * Clears all tokens from memory and local storage.
+   * Clears all tokens from local storage and the cached user id, then fires
+   * {@link ESPRMEventType.sessionEnded} with the reason.
    */
-  public static clearAllTokens(): void {
+  public static clearAllTokens(reason: ESPSessionEndReason = "logout"): void {
     ESPRMStorage.removeItem(StorageKeys.ACCESSTOKEN);
     ESPRMStorage.removeItem(StorageKeys.IDTOKEN);
     ESPRMStorage.removeItem(StorageKeys.REFRESHTOKEN);
+    ESPRMUser.userId = "";
+    ESPRMUser.eventCallbacks[ESPRMEventType.sessionEnded]?.forEach((cb) =>
+      cb({ reason })
+    );
   }
 }
