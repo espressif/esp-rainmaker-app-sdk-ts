@@ -74,7 +74,7 @@ export class ESPRMAPIManager {
         const _error = error as ESPAPIError;
         if (_error.statusCode === HTTPStatusCodes.UNAUTHORIZED) {
           _error.additionalInfo = AdditionalInfo.AUTHENTICATION_REQUIRED;
-          ESPRMUser.clearAllTokens();
+          ESPRMUser.clearAllTokens("unauthorized");
           throw _error;
         }
       }

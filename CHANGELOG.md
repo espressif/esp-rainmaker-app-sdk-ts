@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.  
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and follows the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
+## [v3.5.2]
+
+### Fixed
+
+- **Session Token Refresh**
+
+  - Fixed `extendSession` clearing the stored tokens on any failure, including network errors. Tokens are now cleared only when the backend rejects the refresh token (4xx); other failures keep them so the next call retries.
+
+### Added
+
+- **Session Ended Event**
+
+  - Added `ESPRMEventType.sessionEnded`, fired whenever the stored tokens are cleared, with a `reason` of `logout`, `unauthorized` or `refreshRejected`.
+  - `clearAllTokens` now also resets the cached user id.
+
 ## [v3.5.1]
 
 ### Fixed
