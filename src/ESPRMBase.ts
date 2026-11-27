@@ -25,6 +25,8 @@ import { ESPProvisionAdapterInterface } from "./types/provision";
 import { ESPTransportMode } from "./types/transport";
 import { ESPLocalDiscoveryAdapterInterface } from "./services/ESPTransport/ESPLocalDiscoveryAdapterInterface";
 import { ESPLocalControlAdapterInterface } from "./services/ESPTransport/ESPLocalControlAdapterInterface";
+import { ESPBleDiscoveryAdapterInterface } from "./services/ESPTransport/ESPBleDiscoveryAdapterInterface";
+import { ESPBleControlAdapterInterface } from "./services/ESPTransport/ESPBleControlAdapterInterface";
 import {
   ESPNotificationAdapterInterface,
   ESPOauthAdapterInterface,
@@ -68,6 +70,16 @@ export class ESPRMBase {
    * Local control adapter for the SDK.
    */
   static ESPLocalControlAdapter: ESPLocalControlAdapterInterface;
+
+  /**
+   * BLE discovery adapter for the SDK.
+   */
+  static ESPBleDiscoveryAdapter: ESPBleDiscoveryAdapterInterface;
+
+  /**
+   * BLE control adapter for the SDK.
+   */
+  static ESPBleControlAdapter: ESPBleControlAdapterInterface;
 
   /**
    * Notification adapter for the SDK.
@@ -129,6 +141,12 @@ export class ESPRMBase {
     }
     if (config.localControlAdapter) {
       ESPRMBase.ESPLocalControlAdapter = config.localControlAdapter;
+    }
+    if (config.bleDiscoveryAdapter) {
+      ESPRMBase.ESPBleDiscoveryAdapter = config.bleDiscoveryAdapter;
+    }
+    if (config.bleControlAdapter) {
+      ESPRMBase.ESPBleControlAdapter = config.bleControlAdapter;
     }
     if (config.notificationAdapter) {
       ESPRMBase.ESPNotificationAdapter = config.notificationAdapter;
@@ -247,6 +265,24 @@ export class ESPRMBase {
     adapter: ESPLocalControlAdapterInterface
   ): void {
     ESPRMBase.ESPLocalControlAdapter = adapter;
+  }
+
+  /**
+   * Sets the BLE discovery adapter (scans by name prefix) for the SDK.
+   */
+  public static setBleDiscoveryAdapter(
+    adapter: ESPBleDiscoveryAdapterInterface
+  ): void {
+    ESPRMBase.ESPBleDiscoveryAdapter = adapter;
+  }
+
+  /**
+   * Sets the BLE control adapter for the SDK.
+   */
+  public static setBleControlAdapter(
+    adapter: ESPBleControlAdapterInterface
+  ): void {
+    ESPRMBase.ESPBleControlAdapter = adapter;
   }
 
   /**

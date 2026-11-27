@@ -86,9 +86,13 @@ export class ESPRMUser {
   /**
    * Extends the session by exchanging the refresh token for a new access token and id token.
    *
+   * If the server rejects the refresh token (4xx), all tokens are cleared and
+   * `ESPRMEventType.sessionEnded` fires with `"refreshRejected"`. On a network
+   * failure or a 5xx error the tokens are kept, so a later call can try again.
+   *
    * @param refreshToken - The refresh token used to extend the session.
    * @returns A promise that resolves to the new access token.
-   * @throws Error if session extension fails.
+   * @throws The request error if session extension fails.
    */
   public static async extendSession(refreshToken: string): Promise<string> {
     const requestData = {

@@ -11,12 +11,13 @@ import {
   ESPTransportInterface,
   ESPTransportMode,
 } from "../../types/transport";
+import { ESPBleControlTransport } from "./ESPBleControlTransport";
 import { ESPCloudTransport } from "./ESPCloudTransport";
 import { ESPLocalControlTransport } from "./ESPLocalControlTransport";
 
 /**
  * Manages the transport layer for ESP node communication, allowing
- * configuration of local or cloud-based transport modes.
+ * configuration of local, BLE or cloud-based transport modes.
  *
  * This class abstracts the underlying transport mechanism and provides methods
  * for setting and retrieving node parameters.
@@ -28,7 +29,7 @@ class ESPTransportManager {
   /**
    * Creates an instance of `ESPTransportManager` with a specified transport configuration.
    *
-   * @param transportConfig - The configuration specifying the type of transport (local or cloud or custom)
+   * @param transportConfig - The configuration specifying the type of transport (local, ble, cloud or custom)
    * with any additional metadata and transportManager for custom transport.
    */
 
@@ -40,6 +41,9 @@ class ESPTransportManager {
           break;
         case ESPTransportMode.local:
           this.transport = new ESPLocalControlTransport(transportConfig);
+          break;
+        case ESPTransportMode.ble:
+          this.transport = new ESPBleControlTransport(transportConfig);
           break;
         default:
           throw new Error(

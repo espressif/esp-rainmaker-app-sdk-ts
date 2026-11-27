@@ -102,6 +102,8 @@ const apiCallValidationErrorMessages = {
     "ESPAPICallValidationError: Invalid event type. Please provide a valid event type.",
   /** Error message indicating that the base URL is missing. */
   MISSING_BASE_URL: "ESPAPICallValidationError: Base URL is required.",
+  MISSING_BLE_DEVICE_NAME:
+    "ESPAPICallValidationError: BLE device name is required for ble transport.",
   /** Error message indicating that the timezone string format is invalid. */
   INVALID_TIMEZONE_FORMAT:
     "ESPAPICallValidationError: Invalid timezone format. Please provide a valid timezone string like 'Asia/Kolkata'",
