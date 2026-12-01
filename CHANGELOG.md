@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.  
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and follows the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
+## [v3.6.0]
+
+### Added
+
+- **BLE Local Control**
+
+  - Added BLE transport (`ESPTransportMode.ble`) to control a node's params over Bluetooth when the node is offline or has no Wi-Fi.
+  - Introduced `ESPBleControlAdapterInterface` and `ESPBleDiscoveryAdapterInterface` to plug in the platform's native BLE stack.
+  - Signed params are reported to the cloud after a BLE write, with retry on failure.
+
 ## [v3.5.2]
 
 ### Fixed
