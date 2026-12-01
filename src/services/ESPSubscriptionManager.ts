@@ -9,6 +9,7 @@ import {
   ESPNodeUpdateData,
   ESPSubscriptionChannelInterface,
 } from "../types/subscription";
+import { SubscriptionChannelIds } from "../utils/constants";
 
 /**
  * Manages subscription channels and coordinates node update subscriptions.
@@ -19,6 +20,10 @@ import {
  * 1. For each node, it determines the effective channel order (node-specific or global)
  * 2. It filters channels based on availability and node support
  * 3. It tries channels in order until one succeeds
+ *
+ * When a channel other than notification wins a node, the manager also subscribes
+ * the notification channel for that node, so cloud push (params and connectivity)
+ * keeps arriving.
  *
  * @example
  * ```typescript
@@ -224,6 +229,7 @@ export class ESPSubscriptionManager {
     for (const channel of availableChannels) {
       try {
         await channel.subscribe(callback, node.id);
+        await this.subscribeNotificationAlongside(channel, node.id, callback);
         return;
       } catch (error) {
         lastError = error as Error;
@@ -233,6 +239,36 @@ export class ESPSubscriptionManager {
     throw new Error(
       `All subscription channels failed for node ${node.id}. Last error: ${lastError?.message}`
     );
+  }
+
+  /**
+   * Subscribe the notification channel for a node next to the winning channel,
+   * when the winning channel is not notification. Never throws.
+   *
+   * @param channel - The channel that won the node
+   * @param nodeId - ID of the node
+   * @param callback - Function to call when updates are received
+   */
+  private async subscribeNotificationAlongside(
+    channel: ESPSubscriptionChannelInterface,
+    nodeId: string,
+    callback: (update: ESPNodeUpdateData) => void
+  ): Promise<void> {
+    if (channel.channelId === SubscriptionChannelIds.NOTIFICATION) return;
+
+    const notification = this.channels.get(
+      SubscriptionChannelIds.NOTIFICATION
+    );
+    if (!notification) return;
+
+    try {
+      await notification.subscribe(callback, nodeId);
+    } catch (error) {
+      console.warn(
+        `Failed to subscribe notification alongside ${channel.channelId} for node ${nodeId}:`,
+        error
+      );
+    }
   }
 
   /**

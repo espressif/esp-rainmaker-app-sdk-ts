@@ -10,8 +10,8 @@ import { ESPRMNode } from "../ESPRMNode";
 /**
  * Defines the transport mode for ESP device communication.
  *
- * The transport mode specifies whether the communication is done locally
- * or through the cloud.
+ * The transport mode specifies whether the communication is done locally,
+ * over BLE control, or through the cloud.
  */
 enum ESPTransportMode {
   /** Communication is handled locally, without cloud intervention. */
@@ -19,6 +19,9 @@ enum ESPTransportMode {
 
   /** Communication is routed through the cloud. */
   cloud = "cloud",
+
+  /** Communication is handled over BLE control (GATT). */
+  ble = "ble",
 }
 
 /**
