@@ -20,6 +20,12 @@ export {
   ChallengeResponseHelper,
   type DeviceChallengeResponse,
 } from "./ESPRMHelpers/ChallengeResponseHelper";
+export {
+  BleControlHelper,
+  type BleControlChunkResult,
+  RMakerLocalCtrlDataType,
+  RMakerLocalCtrlStatus,
+} from "./ESPRMHelpers/BleControlHelper";
 
 // Re-export helpers
 export * from "./ESPRMHelpers";

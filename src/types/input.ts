@@ -7,6 +7,8 @@
 import { ESPCmdRespRequestStatus } from "./ESPModules";
 import { ESPLocalControlAdapterInterface } from "../services/ESPTransport/ESPLocalControlAdapterInterface";
 import { ESPLocalDiscoveryAdapterInterface } from "../services/ESPTransport/ESPLocalDiscoveryAdapterInterface";
+import { ESPBleControlAdapterInterface } from "../services/ESPTransport/ESPBleControlAdapterInterface";
+import { ESPBleDiscoveryAdapterInterface } from "../services/ESPTransport/ESPBleDiscoveryAdapterInterface";
 import {
   ESPNotificationAdapterInterface,
   ESPOauthAdapterInterface,
@@ -32,6 +34,8 @@ interface ESPRMBaseConfig {
   customStorageAdapter?: ESPRMStorageAdapterInterface;
   localDiscoveryAdapter?: ESPLocalDiscoveryAdapterInterface;
   localControlAdapter?: ESPLocalControlAdapterInterface;
+  bleDiscoveryAdapter?: ESPBleDiscoveryAdapterInterface;
+  bleControlAdapter?: ESPBleControlAdapterInterface;
   notificationAdapter?: ESPNotificationAdapterInterface;
   oauthAdapter?: ESPOauthAdapterInterface;
   /**
