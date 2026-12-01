@@ -59,7 +59,8 @@ class ESPLocalControlTransport implements ESPTransportInterface {
             nodeId,
             baseUrl,
             securityType,
-            pop
+            pop,
+            this.metadata.username
           );
 
         if (connectionResponse.status === StatusMessage.SUCCESS) {

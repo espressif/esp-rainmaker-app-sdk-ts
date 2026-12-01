@@ -5,6 +5,7 @@
  */
 
 export * from "./ChallengeResponseHelper";
+export * from "./BleControlHelper";
 export * from "./ChannelRegistration";
 export * from "./CheckTokenExpiry";
 export * from "./ClaimingHelper";
@@ -12,6 +13,7 @@ export * from "./CopyAdditionalFields";
 export * from "./DecodeToken";
 export * from "./ESPCmdRespHelpers";
 export * from "./DelegatedTransportHandler";
+export * from "./NodeProxyBody";
 export * from "./FetchAutomations";
 export * from "./FetchSimpleTSAggregates";
 export * from "./FetchTSData";

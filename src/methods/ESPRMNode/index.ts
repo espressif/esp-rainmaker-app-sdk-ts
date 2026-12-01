@@ -8,6 +8,7 @@
 import "./AttachTags";
 import "./RemoveTags";
 import "./UpdateMetadata";
+import "./NodeProxy";
 import "./DeleteMetadata";
 import "./GetConnectivityStatus";
 import "./GetNodeConfig";

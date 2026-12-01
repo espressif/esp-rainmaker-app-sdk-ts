@@ -58,6 +58,12 @@ const APIEndpoints = {
   USER_NODE_STATUS: "user/nodes/status",
   /** The endpoint for user node config. */
   USER_NODE_CONFIG: "user/nodes/config",
+  /** Signed node config via cloud proxy. */
+  USER_NODE_PROXY_CONFIG: "user/nodes/{nodeId}/proxy/config",
+  /** Signed node init params via cloud proxy. */
+  USER_NODE_PROXY_INITPARAMS: "user/nodes/{nodeId}/proxy/initparams",
+  /** Signed node params via cloud proxy. */
+  USER_NODE_PROXY_PARAMS: "user/nodes/{nodeId}/proxy/params",
   /** The endpoint for user node sharing. */
   USER_NODE_SHARING: "user/nodes/sharing",
   /** The endpoint for user node sharing requests/invitations. */
@@ -196,6 +202,8 @@ const APICallValidationErrorCodes = {
   INVALID_EVENT_TYPE: "INVALID_EVENT_TYPE",
   /** Error code indicating the base URL is missing. */
   MISSING_BASE_URL: "MISSING_BASE_URL",
+  /** Error code indicating the BLE device name is missing. */
+  MISSING_BLE_DEVICE_NAME: "MISSING_BLE_DEVICE_NAME",
   /** Error code indicating the timezone string format is invalid. */
   INVALID_TIMEZONE_FORMAT: "INVALID_TIMEZONE_FORMAT",
   /** Error code indicating the time service is not available. */
@@ -360,6 +368,28 @@ const TokenErrorCodes = {
   EXTEND_SESSION_FAILED: "EXTEND_SESSION_FAILED",
 } as const;
 
+/** Protocomm handler paths for BLE control GATT endpoints. */
+const BleControlEndpoint = {
+  SET_PARAMS: "set_params",
+  GET_PARAMS: "get_params",
+  GET_CONFIG: "get_config",
+} as const;
+
+/** Constants used by BLE control. */
+const BleControlConstants = {
+  /** Connect attempts before a BLE request gives up, the same as LAN local control. */
+  MAX_CONNECT_ATTEMPTS: 3,
+  /**
+   * Longest one connect attempt may hold the connect lock. Above the native
+   * connect timeout (15 s), so it only fires when the adapter never answers.
+   */
+  CONNECT_ATTEMPT_LIMIT_MS: 20_000,
+  /** Code used when an attempt is abandoned because the adapter did not answer. */
+  CONNECT_NO_ANSWER_CODE: "CONNECT_NO_ANSWER",
+  /** Wait after the last request before reporting, so quick writes share one report. */
+  CLOUD_REPORT_DELAY_MS: 500,
+} as const;
+
 /**
  * An object containing endpoint paths.
  */
@@ -402,6 +432,8 @@ const RMakerCapabilities = {
   NO_POP: "no_pop",
   /** Capability indicating device supports challenge-response flow. */
   CHALLENGE_RESPONSE: "ch_resp",
+  /** Capability indicating device supports control over BLE. */
+  BLE_CONTROL: "local_ctrl",
 } as const;
 
 /**
@@ -595,6 +627,8 @@ const ESPServiceParamType = {
     TYPE: "esp.param.local_control_type",
     /** Represents the POP parameter. */
     POP: "esp.param.local_control_pop",
+    /** Represents the username parameter (sec2). */
+    USERNAME: "esp.param.local_control_username",
   },
   /** Represents the time service parameter type. */
   TIME: {
@@ -895,6 +929,8 @@ const SubscriptionChannelIds = {
 } as const;
 
 export {
+  BleControlEndpoint,
+  BleControlConstants,
   HTTPMethods,
   APIEndpoints,
   StorageKeys,

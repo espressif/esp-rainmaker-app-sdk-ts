@@ -18,6 +18,74 @@ import {
 } from "../../utils/constants";
 import { ESPAPICallValidationError } from "../../utils/error/Error";
 
+interface LocalControlCredentials {
+  securityType: number;
+  pop?: string;
+  username?: string;
+}
+
+const readLocalControlCredentials = (
+  node: ESPRMNode
+): LocalControlCredentials => {
+  let securityType = 0;
+  let pop: string | undefined;
+  let username: string | undefined;
+
+  const localCtrlService = node.nodeConfig?.services?.find((service) => {
+    return service.type === ESPServiceType.LOCAL_CONTROL;
+  });
+
+  localCtrlService?.params.forEach((param) => {
+    if (param.type === ESPServiceParamType.LOCAL_CONTROL.TYPE) {
+      securityType = Number(param.value) || 0;
+    }
+    if (param.type === ESPServiceParamType.LOCAL_CONTROL.POP) {
+      pop = param.value as string;
+    }
+    if (param.type === ESPServiceParamType.LOCAL_CONTROL.USERNAME) {
+      username = param.value as string;
+    }
+  });
+
+  return { securityType, pop, username };
+};
+
+const applyLocalControlCredentials = (
+  config: ESPTransportConfig,
+  credentials: LocalControlCredentials
+): void => {
+  config.metadata.securityType = credentials.securityType || 0;
+  if (credentials.securityType === 1 || credentials.securityType === 2) {
+    config.metadata.pop = credentials.pop;
+  }
+  if (credentials.securityType === 2) {
+    config.metadata.username = credentials.username;
+  }
+};
+
+const localControlHandler = (
+  node: ESPRMNode,
+  config: ESPTransportConfig
+): void => {
+  if (!config.metadata.baseUrl) {
+    throw new ESPAPICallValidationError(
+      APICallValidationErrorCodes.MISSING_BASE_URL
+    );
+  }
+  applyLocalControlCredentials(config, readLocalControlCredentials(node));
+};
+
+/**
+ * BLE requires a non-empty `metadata.name`. Connection data (PoP etc.) comes
+ * from the BLE transport metadata, never from `esp.service.local_control`.
+ *
+ * @returns `false` when the BLE metadata has no device name.
+ */
+const bleControlHandler = (config: ESPTransportConfig): boolean => {
+  const name = config.metadata?.name;
+  return typeof name === "string" && name.length > 0;
+};
+
 /**
  * A generic handler for delegated transport operations.
  *
@@ -40,8 +108,6 @@ const delegatedTransportHandler = async function <T>(
   let errorInstance;
   let success = false;
   let result: T;
-  let securityType;
-  let pop;
 
   if (
     this.transportOrder.length === 0 ||
@@ -60,29 +126,25 @@ const delegatedTransportHandler = async function <T>(
       ];
 
     if (config) {
-      if (transportMode === ESPTransportMode.local) {
-        if (!config.metadata.baseUrl) {
-          throw new ESPAPICallValidationError(
-            APICallValidationErrorCodes.MISSING_BASE_URL
-          );
-        }
-        const localCtrlService = this.nodeConfig?.services?.find((service) => {
-          return service.type === ESPServiceType.LOCAL_CONTROL;
-        });
-
-        localCtrlService?.params.forEach((param) => {
-          if (param.type === ESPServiceParamType.LOCAL_CONTROL.TYPE) {
-            securityType = param.value;
+      switch (transportMode) {
+        case ESPTransportMode.local:
+          try {
+            localControlHandler(this, config);
+          } catch (error: any) {
+            errorInstance = error;
+            continue;
           }
-          if (param.type === ESPServiceParamType.LOCAL_CONTROL.POP) {
-            pop = param.value;
+          break;
+        case ESPTransportMode.ble:
+          if (!bleControlHandler(config)) {
+            errorInstance = new ESPAPICallValidationError(
+              APICallValidationErrorCodes.MISSING_BLE_DEVICE_NAME
+            );
+            continue;
           }
-        });
-        config.metadata.securityType = securityType || 0;
-        if (securityType === 1 || securityType === 2) {
-          config.metadata.pop = pop;
-        }
+          break;
       }
+
       if (this.customTransportManagers?.[transportMode]) {
         try {
           const transportManager = this.customTransportManagers[transportMode];

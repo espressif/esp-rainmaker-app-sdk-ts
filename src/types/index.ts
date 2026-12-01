@@ -17,6 +17,8 @@ export * from "./subscription";
 export * from "./transport";
 export * from "../services/ESPTransport/ESPLocalControlAdapterInterface";
 export * from "../services/ESPTransport/ESPLocalDiscoveryAdapterInterface";
+export * from "../services/ESPTransport/ESPBleControlAdapterInterface";
+export * from "../services/ESPTransport/ESPBleDiscoveryAdapterInterface";
 export * from "./ota";
 export * from "./tsData";
 export * from "./automation";

@@ -6,6 +6,10 @@
 
 import { ESPRMBase } from "../../ESPRMBase";
 import { ESPRMUser } from "../../ESPRMUser";
+import { clearBleControlCloudReports } from "../../services/ESPTransport/BleControlCloudReport";
+import { disconnectAllBleControlNodes } from "../../services/ESPTransport/BleControlRequestQueue";
+import { stopBleDiscovery } from "../../services/ESPTransport/BleDiscovery";
+import { clearBleControlLastWrites } from "../../services/ESPTransport/ESPBleControlTransport";
 import { ESPRMStorage } from "../../services/ESPRMStorage/ESPRMStorage";
 import { StorageKeys } from "../../utils/constants";
 
@@ -33,6 +37,14 @@ declare module "../../ESPRMUser" {
  * @returns A promise that resolves when the resources are cleaned up.
  */
 ESPRMUser.prototype.cleanUpResources = async function (): Promise<void> {
+  try {
+    stopBleDiscovery();
+  } catch (error) {
+    console.warn("Failed to stop BLE discovery during logout:", error);
+  }
+  await disconnectAllBleControlNodes("User logged out");
+  clearBleControlCloudReports();
+  clearBleControlLastWrites();
   const userDeviceTokenMap = await ESPRMStorage.getItem(
     StorageKeys.USER_DEVICETOKEN_MAP
   );

@@ -11,6 +11,7 @@ The `@espressif/rainmaker-base-sdk` package provides a foundational SDK to help 
   - [Package Manager](#package-manager)
   - [Local Installation](#local-installation)
 - [Usage](#usage)
+  - [Control a node over BLE](#control-a-node-over-ble)
 - [Resources](#resources)
 - [License](#license)
 - [API Documentation](https://espressif.github.io/esp-rainmaker-app-sdk-ts/)
@@ -161,6 +162,50 @@ Below is a step-by-step guide to logging in a user using the `@espressif/rainmak
 
    The `login` method returns a promise. On successful resolution, it provides the user's instance.
    Ensure you properly log or handle the response in your application.
+
+### Control a node over BLE
+
+BLE control lets the app read and write a node's params over Bluetooth when the node has no Wi-Fi or the phone is offline. The app provides two native adapters; the SDK does the rest.
+
+1. **Register the adapters and put `ble` in the transport order.** BLE is tried last, and only for a node that discovery has found.
+
+   ```typescript
+   ESPRMBase.configure({
+     baseUrl: "https://api.rainmaker.espressif.com",
+     version: "v1",
+     bleControlAdapter,
+     bleDiscoveryAdapter,
+   });
+   ESPRMBase.setTransportOrder([
+     ESPTransportMode.local,
+     ESPTransportMode.cloud,
+     ESPTransportMode.ble,
+   ]);
+   ```
+
+   `bleControlAdapter` implements `ESPBleControlAdapterInterface` (`isConnected`, `connect`, `sendData`, `getData`, `disconnect`). `bleDiscoveryAdapter` implements `ESPBleDiscoveryAdapterInterface` (`startMonitor`, `stopMonitor`). Without the adapters the SDK has no BLE path and uses the other transports.
+
+2. **Save the BLE name and PoP on the node at provisioning.** A node supports BLE control when its `rmaker_extra.cap` lists both `local_ctrl` and `ch_resp`; ``BleControlHelper.checkBleControlCapability(versionInfo)`` checks that. For such a node, save `{ name, pop }` under the `ble` key of the node metadata.
+
+3. **Start discovery and apply its result.** Give the SDK the nodes it can match, listen for changes, and start the monitor.
+
+   ```typescript
+   setBleDiscoveryNodes([{ nodeId: "node-1", name: "PROV_1A2B3C", pop: "abcd1234" }]);
+   setBleTransportChangeListener((change) => {
+     // change.action is "add" (with change.transport) or "remove".
+     // Add or remove the `ble` entry in that node's availableTransports.
+   });
+   startBleDiscovery({ namePrefix: "PROV_" });
+   ```
+
+   Call `stopBleDiscovery()` on logout and before provisioning.
+
+How it behaves:
+
+- A write is sent and not confirmed: the SDK does not read the device's reply. A send the adapter rejects fails the write, and the next transport in the order is tried.
+- A transport whose metadata is missing (no BLE name, no LAN base URL) is skipped. The error is thrown only when no transport is left.
+- Requests to one node run one at a time. Connecting is tried up to three times.
+- After a write, the node's signed params are reported to the cloud. A report that fails is sent again when a later report succeeds, or when the app calls `retryPendingBleControlCloudReports()`.
 
 ## Resources
 

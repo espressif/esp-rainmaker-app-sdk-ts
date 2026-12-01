@@ -9,6 +9,7 @@ import "./ESPNodeSharingRequest";
 import "./ESPRMAuth";
 import "./ESPRMDevice";
 import "./ESPRMDeviceParam";
+import "./ESPRMService";
 import "./ESPRMServiceParam";
 import "./ESPRMGroup";
 import "./ESPRMNode";
