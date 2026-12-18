@@ -115,7 +115,8 @@ class ESPLocalControlTransport implements ESPTransportInterface {
   /**
    * Gets node parameters.
    * @param payload - The payload containing parameters to get.
-   * @returns A promise that resolves to the node parameters.
+   * @returns A promise that resolves to the node parameters, keyed by device
+   * and service name.
    */
   async getParams(
     payload: Record<string, any>,
@@ -136,7 +137,11 @@ class ESPLocalControlTransport implements ESPTransportInterface {
           this.metadata.pop
         );
       }
-      return await this.getPropertyInfo();
+      const propertyInfo = await this.getPropertyInfo();
+      if (!propertyInfo.params) {
+        throw new Error('Device did not return the "params" property');
+      }
+      return propertyInfo.params;
     } catch (error: any) {
       throw new Error(`Failed to get device parameters: ${error.message}`);
     }
@@ -238,7 +243,7 @@ class ESPLocalControlTransport implements ESPTransportInterface {
    */
   private async createGetPropertyValueRequest(index: number): Promise<string> {
     const request = new LocalCtrlMessage();
-    request.msg = LocalCtrlMsgType.TypeCmdSetPropertyValues;
+    request.msg = LocalCtrlMsgType.TypeCmdGetPropertyValues;
     const payload = new CmdGetPropertyValues();
     payload.indices.push(index);
     request.cmd_get_prop_vals = payload;
@@ -260,7 +265,7 @@ class ESPLocalControlTransport implements ESPTransportInterface {
 
     const prop = deserializedResponse.resp_get_prop_vals.props[0];
     try {
-      const value = JSON.parse(uint8ArrayToBase64(prop.value));
+      const value = JSON.parse(new TextDecoder().decode(prop.value));
       this.propertyInfo[prop.name || "unknown"] = value;
     } catch (error: any) {
       throw new Error(`Error parsing property value: ${error.message}`);
