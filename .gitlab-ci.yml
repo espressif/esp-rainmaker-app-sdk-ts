@@ -48,6 +48,9 @@ cache:
 # Default image
 default:
   image: node:${NODE_VERSION}
+  # Runner tag: pn_light (Everything else - Light: Low CPU, Low Memory, Short Time)
+  tags:
+    - pn_light
   retry:
     max: 2
     when:
